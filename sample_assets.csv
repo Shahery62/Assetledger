@@ -1,0 +1,5 @@
+serial_no,model,category,status,rack_name,rack_u,hostname,ip_address,warranty_expires,notes
+SRV-901,Dell PowerEdge R650,server,deployed,RACK-C1,12,app-prod-01,10.30.1.10,2027-08-15,Production API node
+SRV-902,Dell PowerEdge R650,server,deployed,RACK-C1,14,app-prod-02,10.30.1.11,2027-08-15,Production API node
+SW-901,Arista 7050SX3-48YC8,switch,deployed,RACK-C1,42,tor-sw-c1,10.30.0.2,2026-12-30,Top-of-rack 25G switch
+UPS-901,APC Smart-UPS 3000VA,ups,in_stock,,,ups-spare-01,,2028-03-01,Bench tested spare

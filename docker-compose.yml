@@ -1,0 +1,19 @@
+services:
+  assetledger:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - assetledger_data:/data
+    environment:
+      ASSETLEDGER_DB: /data/assetledger.db
+      # Optional: uncomment to require X-API-Key on write operations
+      # ASSETLEDGER_API_KEY: change-me
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  assetledger_data:

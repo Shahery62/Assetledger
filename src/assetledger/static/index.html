@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AssetLedger — Infrastructure Inventory</title>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #dfe3e8;
+      --text: #111827;
+      --muted: #6b7280;
+      --header-bg: #111827;
+      --header-fg: #f9fafb;
+      --accent: #0f766e;
+      --accent-hover: #0d625b;
+      --ok-bg: #ecfdf5;
+      --ok-fg: #065f46;
+      --warn-bg: #fffbeb;
+      --warn-fg: #92400e;
+      --info-bg: #eff6ff;
+      --info-fg: #1e40af;
+      --err-bg: #fef2f2;
+      --err-fg: #991b1b;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    [data-theme="dark"] {
+      --bg: #0c0f14;
+      --surface: #141820;
+      --surface-alt: #1b202b;
+      --border: #252b38;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --header-bg: #090b0f;
+      --header-fg: #f3f4f6;
+      --accent: #14b8a6;
+      --accent-hover: #0d9488;
+      --ok-bg: #064e3b;
+      --ok-fg: #6ee7b7;
+      --warn-bg: #451a03;
+      --warn-fg: #fcd34d;
+      --info-bg: #172554;
+      --info-fg: #93c5fd;
+      --err-bg: #450a0a;
+      --err-fg: #fca5a5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      font-size: 14px;
+    }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    header {
+      background: var(--header-bg);
+      color: var(--header-fg);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 5px;
+      background: var(--accent);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: #fff;
+    }
+    .brand h1 { margin: 0; font-size: 0.98rem; font-weight: 600; letter-spacing: -0.01em; }
+    .brand small { display: block; color: #9ca3af; font-size: 0.72rem; }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .health-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      padding: 4px 9px;
+      border-radius: 4px;
+      background: rgba(255,255,255,0.07);
+      color: #d1d5db;
+      font-family: var(--mono);
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; }
+    .dot.down { background: #ef4444; }
+    main { max-width: 1340px; margin: 18px auto; padding: 0 20px 40px; display: grid; gap: 14px; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 14px 16px;
+    }
+    .kpi-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .kpi-value { font-size: 1.55rem; font-weight: 700; margin-top: 3px; font-family: var(--mono); }
+    .kpi-sub { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+    .workspace { display: grid; grid-template-columns: 2.25fr 1fr; gap: 14px; align-items: start; }
+    @media (max-width: 980px) { .workspace { grid-template-columns: 1fr; } }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    h2 { margin: 0; font-size: 0.92rem; font-weight: 600; }
+    .tabs { display: inline-flex; background: var(--surface-alt); border: 1px solid var(--border); border-radius: 5px; padding: 2px; }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 4px 11px;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+    .toolbar { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    @media (max-width: 680px) { .toolbar { grid-template-columns: 1fr 1fr; } }
+    .bulk-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      border-radius: 5px;
+      background: var(--info-bg);
+      color: var(--info-fg);
+      font-size: 0.8rem;
+      flex-wrap: wrap;
+    }
+    .bulk-bar.visible { display: flex; }
+    input, select, button, textarea {
+      font: inherit;
+      font-size: 0.82rem;
+      padding: 6px 9px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      background: var(--surface);
+      color: var(--text);
+    }
+    input[type="checkbox"] { width: 15px; height: 15px; padding: 0; accent-color: var(--accent); cursor: pointer; }
+    input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+    button { cursor: pointer; font-weight: 500; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.primary:hover { background: var(--accent-hover); }
+    button.danger { background: var(--err-bg); color: var(--err-fg); border-color: var(--err-fg); }
+    button.ghost { background: rgba(255,255,255,0.07); color: #f3f4f6; border-color: rgba(255,255,255,0.16); }
+    button.ghost:hover { background: rgba(255,255,255,0.14); }
+    button.secondary { background: var(--surface-alt); }
+    button.secondary:hover { filter: brightness(0.96); }
+    button.sm { padding: 4px 8px; font-size: 0.76rem; }
+    button.link-btn { background: none; border: none; padding: 0; color: var(--accent); font-weight: 700; text-decoration: underline; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { text-align: left; padding: 8px 7px; border-bottom: 1px solid var(--border); }
+    th { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; user-select: none; }
+    th.sortable { cursor: pointer; }
+    th.sortable:hover { color: var(--text); }
+    tr:hover td { background: var(--surface-alt); }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 0.71rem;
+      font-weight: 600;
+      font-family: var(--mono);
+    }
+    .badge-deployed { background: var(--ok-bg); color: var(--ok-fg); }
+    .badge-in_stock { background: var(--info-bg); color: var(--info-fg); }
+    .badge-maintenance { background: var(--warn-bg); color: var(--warn-fg); }
+    .badge-retired { background: var(--err-bg); color: var(--err-fg); }
+    .war-tag { font-family: var(--mono); font-size: 0.72rem; }
+    .war-exp { color: var(--err-fg); font-weight: 700; }
+    .war-soon { color: var(--warn-fg); font-weight: 700; }
+    .rack-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    .rack-card {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface-alt);
+      overflow: hidden;
+    }
+    .rack-head {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 600;
+      font-size: 0.83rem;
+      background: var(--surface);
+    }
+    .rack-loc { font-size: 0.71rem; color: var(--muted); font-weight: 400; }
+    .rack-slots { padding: 8px; display: grid; gap: 6px; }
+    .rack-unit {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 4px;
+      padding: 6px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.77rem;
+      cursor: pointer;
+    }
+    .u-pill {
+      font-family: var(--mono);
+      font-size: 0.69rem;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      margin-right: 4px;
+    }
+    .bar-list { display: grid; gap: 8px; }
+    .bar-row { display: grid; gap: 3px; font-size: 0.79rem; }
+    .bar-head { display: flex; justify-content: space-between; }
+    .bar-track { height: 6px; border-radius: 999px; background: var(--surface-alt); overflow: hidden; border: 1px solid var(--border); }
+    .bar-fill { height: 100%; background: var(--accent); border-radius: 999px; }
+    .form-grid { display: grid; gap: 9px; }
+    .form-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .form-row { display: grid; gap: 3px; }
+    .form-row label { font-size: 0.7rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .log-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; max-height: 260px; overflow-y: auto; }
+    .log-item { font-size: 0.78rem; padding-bottom: 7px; border-bottom: 1px solid var(--border); }
+    .log-meta { color: var(--muted); font-size: 0.71rem; margin-top: 2px; }
+    .empty-banner {
+      padding: 18px;
+      border: 1px dashed var(--border);
+      border-radius: 6px;
+      text-align: center;
+      color: var(--muted);
+      display: grid;
+      gap: 10px;
+      justify-items: center;
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      padding: 9px 14px;
+      border-radius: 5px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+      display: none;
+      z-index: 50;
+    }
+    .toast.ok { display: block; background: var(--ok-bg); color: var(--ok-fg); border: 1px solid var(--ok-fg); }
+    .toast.err { display: block; background: var(--err-bg); color: var(--err-fg); border: 1px solid var(--err-fg); }
+    dialog {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 18px 20px;
+      max-width: 540px;
+      width: 92%;
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-mark">AL</div>
+      <div>
+        <h1>AssetLedger</h1>
+        <small>Hardware &amp; Rack Inventory · syxherrya · <span class="mono">/</span> search · <span class="mono">r</span> refresh</small>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span class="health-pill"><span class="dot" id="health-dot"></span><span id="health-text">DB: checking</span></span>
+      <input type="file" id="csv-file-input" accept=".csv,text/csv" style="display:none;" onchange="handleCsvUpload(event)" />
+      <button type="button" class="ghost sm" onclick="document.getElementById('csv-file-input').click()">Import CSV</button>
+      <button type="button" class="ghost sm" onclick="exportFilteredCsv()">Export CSV</button>
+      <button type="button" class="ghost sm" onclick="toggleTheme()" id="theme-btn">Dark</button>
+      <button type="button" class="ghost sm" onclick="refreshAll()">Refresh</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpis">
+      <div class="card">
+        <div class="kpi-label">Total Assets</div>
+        <div class="kpi-value" id="kpi-total">0</div>
+        <div class="kpi-sub" id="kpi-racks">0 active racks</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Deployed</div>
+        <div class="kpi-value" id="kpi-deployed">0</div>
+        <div class="kpi-sub" id="kpi-deployed-pct">0% utilization</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">In Stock</div>
+        <div class="kpi-value" id="kpi-in_stock">0</div>
+        <div class="kpi-sub">Ready to allocate</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Maintenance</div>
+        <div class="kpi-value" id="kpi-maintenance">0</div>
+        <div class="kpi-sub" id="kpi-retired">0 retired</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Warranty Alerts</div>
+        <div class="kpi-value" id="kpi-warranty">0</div>
+        <div class="kpi-sub" id="kpi-warranty-sub">0 expired · 0 &lt;90d</div>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <section class="card">
+        <div class="section-head">
+          <h2>Inventory</h2>
+          <div class="tabs">
+            <button type="button" class="tab-btn active" id="tab-table" onclick="setView('table')">Table View</button>
+            <button type="button" class="tab-btn" id="tab-racks" onclick="setView('racks')">Rack Elevation</button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <input id="filter-search" placeholder="Search serial, model, host, IP... (/)" oninput="loadAssets()" />
+          <select id="filter-status" onchange="loadAssets()">
+            <option value="">All statuses</option>
+            <option value="in_stock">in_stock</option>
+            <option value="deployed">deployed</option>
+            <option value="maintenance">maintenance</option>
+            <option value="retired">retired</option>
+          </select>
+          <select id="filter-category" onchange="loadAssets()">
+            <option value="">All categories</option>
+          </select>
+          <select id="filter-rack" onchange="loadAssets()">
+            <option value="">All racks</option>
+          </select>
+        </div>
+
+        <div class="bulk-bar" id="bulk-bar">
+          <span><strong id="bulk-count">0</strong> selected</span>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <input id="bulk-rack" class="mono" placeholder="Target rack (blank=unassign)" style="padding:4px 8px;" />
+            <select id="bulk-status" style="padding:4px 8px;">
+              <option value="">Keep status</option>
+              <option value="in_stock">in_stock</option>
+              <option value="deployed">deployed</option>
+              <option value="maintenance">maintenance</option>
+              <option value="retired">retired</option>
+            </select>
+            <button type="button" class="primary sm" onclick="handleBulkMove()">Apply Bulk Move</button>
+          </div>
+        </div>
+
+        <div id="view-table" style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th><input type="checkbox" id="select-all" onchange="toggleSelectAll(this.checked)" /></th>
+                <th class="sortable" onclick="setSort('serial_no')">Serial</th>
+                <th class="sortable" onclick="setSort('model')">Model</th>
+                <th class="sortable" onclick="setSort('category')">Category</th>
+                <th class="sortable" onclick="setSort('status')">Status</th>
+                <th class="sortable" onclick="setSort('rack_name')">Rack / U</th>
+                <th>Host / IP</th>
+                <th class="sortable" onclick="setSort('warranty_expires')">Warranty</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="assets-body"></tbody>
+          </table>
+        </div>
+
+        <div id="view-racks" class="rack-grid" style="display:none;"></div>
+      </section>
+
+      <div style="display:grid; gap:14px;">
+        <section class="card">
+          <div class="section-head"><h2>Register Asset</h2></div>
+          <form class="form-grid" onsubmit="handleAdd(event)">
+            <div class="form-2col">
+              <div class="form-row">
+                <label for="add-serial">Serial No</label>
+                <input id="add-serial" class="mono" required placeholder="SRV-001" />
+              </div>
+              <div class="form-row">
+                <label for="add-category">Category</label>
+                <input id="add-category" required placeholder="server" />
+              </div>
+            </div>
+            <div class="form-row">
+              <label for="add-model">Model</label>
+              <input id="add-model" required placeholder="Dell PowerEdge R750" />
+            </div>
+            <div class="form-2col">
+              <div class="form-row">
+                <label for="add-status">Status</label>
+                <select id="add-status">
+                  <option value="in_stock">in_stock</option>
+                  <option value="deployed">deployed</option>
+                  <option value="maintenance">maintenance</option>
+                  <option value="retired">retired</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label for="add-rack">Rack (opt)</label>
+                <input id="add-rack" class="mono" placeholder="RACK-A1" />
+              </div>
+            </div>
+            <div class="form-2col">
+              <div class="form-row">
+                <label for="add-u">Rack U (opt)</label>
+                <input id="add-u" type="number" min="1" max="60" class="mono" placeholder="24" />
+              </div>
+              <div class="form-row">
+                <label for="add-warranty">Warranty (opt)</label>
+                <input id="add-warranty" type="date" class="mono" />
+              </div>
+            </div>
+            <div class="form-2col">
+              <div class="form-row">
+                <label for="add-host">Hostname (opt)</label>
+                <input id="add-host" class="mono" placeholder="k8s-node-01" />
+              </div>
+              <div class="form-row">
+                <label for="add-ip">IP (opt)</label>
+                <input id="add-ip" class="mono" placeholder="10.20.1.11" />
+              </div>
+            </div>
+            <div class="form-row">
+              <label for="add-note">Note (opt)</label>
+              <input id="add-note" placeholder="Initial intake" />
+            </div>
+            <button type="submit" class="primary">Register Asset</button>
+          </form>
+        </section>
+
+        <section class="card">
+          <div class="section-head"><h2>Category Mix</h2></div>
+          <div class="bar-list" id="category-bars"></div>
+        </section>
+
+        <section class="card">
+          <div class="section-head"><h2>Audit Trail</h2></div>
+          <ul class="log-list" id="audit-logs"></ul>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="move-dialog">
+    <form class="form-grid" onsubmit="handleMove(event)">
+      <h2 style="margin:0;">Relocate / Update <span class="mono" id="move-serial-label"></span></h2>
+      <input type="hidden" id="move-serial" />
+      <div class="form-2col">
+        <div class="form-row">
+          <label for="move-rack">Target Rack (blank=unassign)</label>
+          <input id="move-rack" class="mono" placeholder="RACK-B2" />
+        </div>
+        <div class="form-row">
+          <label for="move-u">Rack U (opt)</label>
+          <input id="move-u" type="number" min="1" max="60" class="mono" placeholder="18" />
+        </div>
+      </div>
+      <div class="form-row">
+        <label for="move-status">Status</label>
+        <select id="move-status">
+          <option value="in_stock">in_stock</option>
+          <option value="deployed">deployed</option>
+          <option value="maintenance">maintenance</option>
+          <option value="retired">retired</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="move-note">Change Note</label>
+        <input id="move-note" placeholder="Moved to production rack" />
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:6px;">
+        <button type="button" class="secondary" onclick="document.getElementById('move-dialog').close()">Cancel</button>
+        <button type="submit" class="primary">Apply Change</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="inspect-dialog">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <h2 style="margin:0;">Asset <span class="mono" id="inspect-serial"></span></h2>
+      <div style="display:flex; gap:6px;">
+        <a id="inspect-label-link" target="_blank" rel="noopener"><button type="button" class="secondary sm">Print Tag</button></a>
+        <button type="button" class="secondary sm" onclick="document.getElementById('inspect-dialog').close()">Close</button>
+      </div>
+    </div>
+    <form class="form-grid" onsubmit="handleInspectSave(event)" style="margin-top:12px;">
+      <div class="form-2col">
+        <div class="form-row"><label>Model</label><input id="ins-model" required /></div>
+        <div class="form-row"><label>Category</label><input id="ins-category" required /></div>
+      </div>
+      <div class="form-2col">
+        <div class="form-row"><label>Hostname</label><input id="ins-host" class="mono" /></div>
+        <div class="form-row"><label>IP Address</label><input id="ins-ip" class="mono" /></div>
+      </div>
+      <div class="form-2col">
+        <div class="form-row"><label>Rack U</label><input id="ins-u" type="number" min="1" max="60" class="mono" /></div>
+        <div class="form-row"><label>Warranty Expires</label><input id="ins-warranty" type="date" class="mono" /></div>
+      </div>
+      <div class="form-row"><label>Notes</label><input id="ins-notes" /></div>
+      <div style="display:flex; gap:8px; justify-content:space-between; align-items:center; margin-top:4px;">
+        <button type="button" class="danger sm" id="inspect-delete-btn">Delete</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="secondary sm" id="inspect-move-btn">Move Rack</button>
+          <button type="submit" class="primary sm">Save Metadata</button>
+        </div>
+      </div>
+    </form>
+    <h2 style="margin:14px 0 6px;">Audit History</h2>
+    <ul class="log-list" id="inspect-logs" style="max-height:180px;"></ul>
+  </dialog>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let currentView = "table";
+    let cachedAssets = [];
+    let rackLocations = {};
+    let selectedSerials = new Set();
+    let sortKey = "id";
+    let sortAsc = true;
+    let inspectedSerial = "";
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function warrantyBadge(dateStr) {
+      if (!dateStr) return '<span class="war-tag" style="color:var(--muted);">-</span>';
+      const today = new Date().toISOString().slice(0, 10);
+      const soon = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
+      if (dateStr < today) return `<span class="war-tag war-exp">${esc(dateStr)} (exp)</span>`;
+      if (dateStr <= soon) return `<span class="war-tag war-soon">${esc(dateStr)}</span>`;
+      return `<span class="war-tag">${esc(dateStr)}</span>`;
+    }
+
+    function showToast(text, kind = "ok") {
+      const el = document.getElementById("toast");
+      el.textContent = text;
+      el.className = `toast ${kind}`;
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => { el.className = "toast"; }, 3400);
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      localStorage.setItem("assetledger_theme", theme);
+      document.getElementById("theme-btn").textContent = theme === "dark" ? "Light" : "Dark";
+    }
+
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute("data-theme") || "light";
+      applyTheme(cur === "dark" ? "light" : "dark");
+    }
+
+    function setView(view) {
+      currentView = view;
+      document.getElementById("tab-table").classList.toggle("active", view === "table");
+      document.getElementById("tab-racks").classList.toggle("active", view === "racks");
+      document.getElementById("view-table").style.display = view === "table" ? "block" : "none";
+      document.getElementById("view-racks").style.display = view === "racks" ? "grid" : "none";
+      renderAssets();
+    }
+
+    function setSort(key) {
+      if (sortKey === key) sortAsc = !sortAsc;
+      else { sortKey = key; sortAsc = true; }
+      renderAssets();
+    }
+
+    function updateBulkBar() {
+      document.getElementById("bulk-count").textContent = selectedSerials.size;
+      document.getElementById("bulk-bar").classList.toggle("visible", selectedSerials.size > 0);
+    }
+
+    function toggleSelect(serial, checked) {
+      if (checked) selectedSerials.add(serial);
+      else selectedSerials.delete(serial);
+      updateBulkBar();
+    }
+
+    function toggleSelectAll(checked) {
+      selectedSerials.clear();
+      if (checked) cachedAssets.forEach(a => selectedSerials.add(a.serial_no));
+      renderAssets();
+    }
+
+    function buildFilterParams() {
+      const params = new URLSearchParams();
+      const q = document.getElementById("filter-search").value.trim();
+      const status = document.getElementById("filter-status").value;
+      const category = document.getElementById("filter-category").value;
+      const rack = document.getElementById("filter-rack").value;
+      if (q) params.set("q", q);
+      if (status) params.set("status", status);
+      if (category) params.set("category", category);
+      if (rack) params.set("rack", rack);
+      return params;
+    }
+
+    function exportFilteredCsv() {
+      const qs = buildFilterParams().toString();
+      window.location.href = qs ? `/api/export.csv?${qs}` : "/api/export.csv";
+    }
+
+    async function loadHealth() {
+      try {
+        const res = await fetch("/api/health");
+        const data = await res.json();
+        document.getElementById("health-dot").classList.remove("down");
+        document.getElementById("health-text").textContent = `DB: ${data.journal_mode.toUpperCase()} / FK=${data.foreign_keys}`;
+      } catch {
+        document.getElementById("health-dot").classList.add("down");
+        document.getElementById("health-text").textContent = "DB: offline";
+      }
+    }
+
+    async function loadRacksMeta() {
+      const res = await fetch("/api/racks");
+      const data = await res.json();
+      rackLocations = {};
+      for (const r of (data.racks || [])) {
+        if (r.location) rackLocations[r.name] = r.location;
+      }
+    }
+
+    function syncFilterDropdown(id, label, values) {
+      const sel = document.getElementById(id);
+      const prev = sel.value;
+      const opts = [`<option value="">${label}</option>`]
+        .concat(values.filter(v => v !== "(unassigned)").map(v => `<option value="${esc(v)}">${esc(v)}</option>`));
+      sel.innerHTML = opts.join("");
+      if (values.includes(prev)) sel.value = prev;
+    }
+
+    async function loadSummary() {
+      const res = await fetch("/api/summary");
+      const data = await res.json();
+      const total = data.total ?? 0;
+      const deployed = data.by_status?.deployed ?? 0;
+      const pct = total ? Math.round((deployed / total) * 100) : 0;
+      const racks = Object.keys(data.by_rack || {}).filter(r => r !== "(unassigned)");
+      const exp = data.warranty_alerts?.expired ?? 0;
+      const soon = data.warranty_alerts?.expiring_soon ?? 0;
+
+      document.getElementById("kpi-total").textContent = total;
+      document.getElementById("kpi-racks").textContent = `${racks.length} active rack${racks.length === 1 ? "" : "s"}`;
+      document.getElementById("kpi-deployed").textContent = deployed;
+      document.getElementById("kpi-deployed-pct").textContent = `${pct}% utilization`;
+      document.getElementById("kpi-in_stock").textContent = data.by_status?.in_stock ?? 0;
+      document.getElementById("kpi-maintenance").textContent = data.by_status?.maintenance ?? 0;
+      document.getElementById("kpi-retired").textContent = `${data.by_status?.retired ?? 0} retired`;
+      document.getElementById("kpi-warranty").textContent = exp + soon;
+      document.getElementById("kpi-warranty-sub").textContent = `${exp} expired · ${soon} <90d`;
+
+      syncFilterDropdown("filter-category", "All categories", Object.keys(data.by_category || {}));
+      syncFilterDropdown("filter-rack", "All racks", racks);
+
+      const bars = document.getElementById("category-bars");
+      const cats = Object.entries(data.by_category || {});
+      bars.innerHTML = cats.length ? cats.map(([cat, count]) => {
+        const w = total ? Math.round((count / total) * 100) : 0;
+        return `
+          <div class="bar-row">
+            <div class="bar-head"><span>${esc(cat)}</span><span class="mono">${count} (${w}%)</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${w}%"></div></div>
+          </div>
+        `;
+      }).join("") : '<div style="color:var(--muted); font-size:0.82rem;">No category data yet.</div>';
+    }
+
+    function renderAssets() {
+      const tbody = document.getElementById("assets-body");
+      const rackGrid = document.getElementById("view-racks");
+      const hasFilters = buildFilterParams().toString().length > 0;
+
+      if (!cachedAssets.length) {
+        const emptyHtml = hasFilters
+          ? 'No assets match the current filters.'
+          : `<div class="empty-banner"><div>Inventory is empty. Register an asset, import a CSV, or load sample datacenter data.</div><button type="button" class="primary sm" onclick="loadDemoData()">Load Demo Datacenter Data</button></div>`;
+        tbody.innerHTML = `<tr><td colspan="9">${emptyHtml}</td></tr>`;
+        rackGrid.innerHTML = emptyHtml;
+        updateBulkBar();
+        return;
+      }
+
+      const sorted = [...cachedAssets].sort((a, b) => {
+        const av = String(a[sortKey] ?? "");
+        const bv = String(b[sortKey] ?? "");
+        return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+      });
+
+      tbody.innerHTML = sorted.map(a => {
+        const rackLabel = a.rack_name ? (a.rack_u ? `${a.rack_name} · U${a.rack_u}` : a.rack_name) : "-";
+        const netLabel = [a.hostname, a.ip_address].filter(Boolean).join(" / ") || "-";
+        const checked = selectedSerials.has(a.serial_no) ? "checked" : "";
+        return `
+          <tr>
+            <td><input type="checkbox" ${checked} onchange="toggleSelect('${esc(a.serial_no)}', this.checked)" /></td>
+            <td class="mono"><button type="button" class="link-btn mono" onclick="inspectAsset('${esc(a.serial_no)}')">${esc(a.serial_no)}</button></td>
+            <td>${esc(a.model)}</td>
+            <td>${esc(a.category)}</td>
+            <td><span class="badge badge-${esc(a.status)}">${esc(a.status)}</span></td>
+            <td class="mono">${esc(rackLabel)}</td>
+            <td class="mono" style="color:var(--muted); font-size:0.75rem;">${esc(netLabel)}</td>
+            <td>${warrantyBadge(a.warranty_expires)}</td>
+            <td><button type="button" class="secondary sm" onclick="openMove('${esc(a.serial_no)}', '${esc(a.rack_name || "")}', '${esc(a.status)}', '${esc(a.rack_u || "")}')">Move</button></td>
+          </tr>
+        `;
+      }).join("");
+
+      const groups = {};
+      for (const a of sorted) {
+        const key = a.rack_name || "(unassigned)";
+        (groups[key] = groups[key] || []).push(a);
+      }
+      rackGrid.innerHTML = Object.entries(groups).map(([rack, items]) => {
+        items.sort((x, y) => (y.rack_u || 0) - (x.rack_u || 0));
+        const loc = rackLocations[rack] ? `<div class="rack-loc">${esc(rackLocations[rack])}</div>` : "";
+        return `
+          <div class="rack-card">
+            <div class="rack-head">
+              <div><span class="mono">${esc(rack)}</span>${loc}</div>
+              <span class="mono" style="color:var(--muted); font-size:0.75rem;">${items.length} unit${items.length === 1 ? "" : "s"}</span>
+            </div>
+            <div class="rack-slots">
+              ${items.map(a => `
+                <div class="rack-unit" onclick="inspectAsset('${esc(a.serial_no)}')">
+                  <div>
+                    <div class="mono">${a.rack_u ? `<span class="u-pill">U${a.rack_u}</span>` : ""}<strong>${esc(a.serial_no)}</strong></div>
+                    <div style="color:var(--muted); font-size:0.72rem;">${esc(a.model)}${a.hostname ? " · " + esc(a.hostname) : ""}</div>
+                  </div>
+                  <span class="badge badge-${esc(a.status)}">${esc(a.status)}</span>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      }).join("");
+      updateBulkBar();
+    }
+
+    async function loadAssets() {
+      const qs = buildFilterParams().toString();
+      const res = await fetch(qs ? `/api/assets?${qs}` : "/api/assets");
+      const data = await res.json();
+      cachedAssets = data.assets || [];
+      renderAssets();
+    }
+
+    async function loadLogs() {
+      const res = await fetch("/api/audit-logs?limit=30");
+      const data = await res.json();
+      const ul = document.getElementById("audit-logs");
+      if (!data.logs.length) {
+        ul.innerHTML = '<li class="log-item" style="color:var(--muted);">No audit events yet.</li>';
+        return;
+      }
+      ul.innerHTML = data.logs.map(l => `
+        <li class="log-item">
+          <div><strong class="mono">${esc(l.serial_no)}</strong> — ${esc(l.action)} (<span class="mono">${esc(l.from_rack_name || "none")}</span> &rarr; <span class="mono">${esc(l.to_rack_name || "none")}</span>)</div>
+          <div class="log-meta mono">${esc(l.created_at)}${l.note ? " · " + esc(l.note) : ""}</div>
+        </li>
+      `).join("");
+    }
+
+    async function inspectAsset(serial) {
+      const asset = cachedAssets.find(a => a.serial_no === serial);
+      if (!asset) return;
+      inspectedSerial = asset.serial_no;
+      document.getElementById("inspect-serial").textContent = asset.serial_no;
+      document.getElementById("inspect-label-link").href = `/api/assets/${encodeURIComponent(serial)}/label`;
+      document.getElementById("ins-model").value = asset.model || "";
+      document.getElementById("ins-category").value = asset.category || "";
+      document.getElementById("ins-host").value = asset.hostname || "";
+      document.getElementById("ins-ip").value = asset.ip_address || "";
+      document.getElementById("ins-u").value = asset.rack_u || "";
+      document.getElementById("ins-warranty").value = asset.warranty_expires || "";
+      document.getElementById("ins-notes").value = asset.notes || "";
+
+      document.getElementById("inspect-move-btn").onclick = () => {
+        document.getElementById("inspect-dialog").close();
+        openMove(asset.serial_no, asset.rack_name || "", asset.status, asset.rack_u || "");
+      };
+      document.getElementById("inspect-delete-btn").onclick = () => handleDelete(asset.serial_no);
+
+      const res = await fetch(`/api/assets/${encodeURIComponent(serial)}/logs`);
+      const data = await res.json();
+      const ul = document.getElementById("inspect-logs");
+      ul.innerHTML = (data.logs || []).map(l => `
+        <li class="log-item">
+          <div>${esc(l.action)}: <span class="mono">${esc(l.from_rack_name || "none")}</span> &rarr; <span class="mono">${esc(l.to_rack_name || "none")}</span></div>
+          <div class="log-meta mono">${esc(l.created_at)}${l.note ? " · " + esc(l.note) : ""}</div>
+        </li>
+      `).join("") || '<li class="log-item">No history found.</li>';
+
+      document.getElementById("inspect-dialog").showModal();
+    }
+
+    async function handleInspectSave(e) {
+      e.preventDefault();
+      const res = await fetch(`/api/assets/${encodeURIComponent(inspectedSerial)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: document.getElementById("ins-model").value,
+          category: document.getElementById("ins-category").value,
+          hostname: document.getElementById("ins-host").value,
+          ip_address: document.getElementById("ins-ip").value,
+          rack_u: document.getElementById("ins-u").value || null,
+          warranty_expires: document.getElementById("ins-warranty").value,
+          notes: document.getElementById("ins-notes").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "Update failed", "err");
+        return;
+      }
+      document.getElementById("inspect-dialog").close();
+      showToast(`Saved ${data.asset.serial_no}`);
+      await refreshAll();
+    }
+
+    async function handleDelete(serial) {
+      const res = await fetch(`/api/assets/${encodeURIComponent(serial)}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "Delete failed", "err");
+        return;
+      }
+      selectedSerials.delete(serial);
+      document.getElementById("inspect-dialog").close();
+      showToast(`Deleted ${serial}`);
+      await refreshAll();
+    }
+
+    async function handleBulkMove() {
+      if (!selectedSerials.size) return;
+      const payload = {
+        serial_numbers: Array.from(selectedSerials),
+        to_rack_name: document.getElementById("bulk-rack").value.trim() || null,
+        status: document.getElementById("bulk-status").value || null,
+        note: "Bulk relocation via console",
+      };
+      const res = await fetch("/api/assets/bulk-move", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "Bulk move failed", "err");
+        return;
+      }
+      selectedSerials.clear();
+      document.getElementById("select-all").checked = false;
+      showToast(`Updated ${data.updated.length} assets`);
+      await refreshAll();
+    }
+
+    async function handleCsvUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const text = await file.text();
+      const res = await fetch("/api/import.csv", {
+        method: "POST",
+        headers: { "Content-Type": "text/csv" },
+        body: text,
+      });
+      const data = await res.json();
+      e.target.value = "";
+      if (!res.ok) {
+        showToast(data.error || "CSV import failed", "err");
+        return;
+      }
+      showToast(`Imported ${data.imported} assets (${data.skipped.length} skipped)`);
+      await refreshAll();
+    }
+
+    async function loadDemoData() {
+      const res = await fetch("/api/demo", { method: "POST" });
+      const data = await res.json();
+      showToast(`Loaded ${data.seeded} demo assets`);
+      await refreshAll();
+    }
+
+    async function handleAdd(e) {
+      e.preventDefault();
+      const payload = {
+        serial_no: document.getElementById("add-serial").value,
+        model: document.getElementById("add-model").value,
+        category: document.getElementById("add-category").value,
+        status: document.getElementById("add-status").value,
+        rack_name: document.getElementById("add-rack").value.trim() || null,
+        rack_u: document.getElementById("add-u").value || null,
+        warranty_expires: document.getElementById("add-warranty").value,
+        hostname: document.getElementById("add-host").value.trim(),
+        ip_address: document.getElementById("add-ip").value.trim(),
+        note: document.getElementById("add-note").value,
+        notes: document.getElementById("add-note").value,
+      };
+      const res = await fetch("/api/assets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "Failed to register asset", "err");
+        return;
+      }
+      e.target.reset();
+      showToast(`Registered ${data.asset.serial_no}`);
+      await refreshAll();
+    }
+
+    function openMove(serial, rack, status, rackU = "") {
+      document.getElementById("move-serial").value = serial;
+      document.getElementById("move-serial-label").textContent = serial;
+      document.getElementById("move-rack").value = rack;
+      document.getElementById("move-u").value = rackU;
+      document.getElementById("move-status").value = status;
+      document.getElementById("move-note").value = "";
+      document.getElementById("move-dialog").showModal();
+    }
+
+    async function handleMove(e) {
+      e.preventDefault();
+      const serial = document.getElementById("move-serial").value;
+      const res = await fetch(`/api/assets/${encodeURIComponent(serial)}/move`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          to_rack_name: document.getElementById("move-rack").value.trim() || null,
+          rack_u: document.getElementById("move-u").value || null,
+          status: document.getElementById("move-status").value,
+          note: document.getElementById("move-note").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "Update failed", "err");
+        return;
+      }
+      document.getElementById("move-dialog").close();
+      showToast(`Updated ${data.asset.serial_no}`);
+      await refreshAll();
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadHealth(), loadRacksMeta(), loadSummary(), loadAssets(), loadLogs()]);
+    }
+
+    document.addEventListener("keydown", e => {
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+      if (e.key === "/") {
+        e.preventDefault();
+        document.getElementById("filter-search").focus();
+      } else if (e.key === "r") {
+        refreshAll();
+      }
+    });
+
+    applyTheme(localStorage.getItem("assetledger_theme") || "light");
+    refreshAll();
+  </script>
+</body>
+</html>

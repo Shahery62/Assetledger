@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "assetledger"
+version = "0.1.0"
+description = "Minimalist SQLite hardware and asset inventory CLI and web dashboard"
+authors = [{ name = "syxherrya" }]
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+assetledger = "assetledger.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+assetledger = ["static/*.html"]
