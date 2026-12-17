@@ -1,6 +1,6 @@
 # AssetLedger
 
-Minimalist Python + SQLite hardware and rack inventory CLI with an integrated REST API and IT Operations Web Console—zero third-party dependencies.
+Minimalist Python + SQLite hardware and rack inventory CLI with an integrated REST API and IT Operations Web Console zero third-party dependencies.
 
 Built by **syxherrya**.
 
